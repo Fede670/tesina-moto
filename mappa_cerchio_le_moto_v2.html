@@ -1,0 +1,321 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.wrap {
+  background: #111;
+  border-radius: 12px;
+  padding: 24px 16px 28px;
+  font-family: var(--font-sans, sans-serif);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.map-title { text-align: center; margin-bottom: 18px; }
+.map-title h1 { color: #b8952a; font-size: 20px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; }
+.map-title p  { color: #666; font-size: 11px; margin-top: 3px; }
+
+.orbit-area {
+  position: relative;
+  width: 600px;
+  height: 600px;
+  flex-shrink: 0;
+}
+
+/* SVG lines layer */
+.lines-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+
+/* Hub */
+.hub {
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: #1a1a1a;
+  border: 2px solid #b8952a;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  box-shadow: 0 0 0 6px #111, 0 0 0 9px #2a2000;
+  cursor: default;
+}
+.hub-emoji { font-size: 32px; line-height: 1; }
+.hub-label { color: #b8952a; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; font-weight: 500; }
+
+/* Node cards */
+.node-card {
+  position: absolute;
+  width: 96px;
+  background: #1a1a1a;
+  border: 0.5px solid #333;
+  border-radius: 10px;
+  padding: 9px 8px 8px;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
+  text-align: center;
+  z-index: 10;
+}
+.node-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s;
+  pointer-events: none;
+}
+.node-card:hover, .node-card.active {
+  background: #222;
+  transform: translate(-50%, -50%) scale(1.08);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  z-index: 15;
+}
+.node-card.active::after { border-color: var(--accent, #b8952a); }
+.node-card .n-icon  { font-size: 18px; line-height: 1; display: block; margin-bottom: 4px; }
+.node-card .n-sub   { font-size: 9px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: var(--accent, #b8952a); margin-bottom: 2px; }
+.node-card .n-title { font-size: 10px; color: #ccc; line-height: 1.3; }
+
+/* Detail panel */
+.detail-panel {
+  width: 600px;
+  background: #1a1a1a;
+  border: 0.5px solid #b8952a;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-top: 14px;
+  display: none;
+  animation: fadeIn 0.2s ease;
+  position: relative;
+}
+.detail-panel.open { display: block; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+.d-header {
+  display: flex; align-items: center; gap: 12px;
+  border-bottom: 0.5px solid #333; padding-bottom: 12px; margin-bottom: 14px;
+}
+.d-icon   { font-size: 26px; line-height: 1; }
+.d-sub    { font-size: 10px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: #b8952a; }
+.d-title  { font-size: 15px; font-weight: 500; color: #eee; margin-top: 1px; }
+.d-page   { margin-left: auto; font-size: 18px; font-weight: 500; color: #333; }
+
+.d-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.d-point {
+  background: #111;
+  border-left: 2px solid #b8952a;
+  border-radius: 0 6px 6px 0;
+  padding: 9px 11px;
+}
+.d-point-label { font-size: 9px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; color: #b8952a; margin-bottom: 3px; }
+.d-point-text  { font-size: 12px; color: #aaa; line-height: 1.5; }
+
+.close-btn {
+  position: absolute; top: 12px; right: 14px;
+  background: none; border: none; color: #555;
+  font-size: 16px; cursor: pointer; padding: 2px 6px;
+  border-radius: 4px; transition: color 0.15s, background 0.15s;
+}
+.close-btn:hover { color: #bbb; background: #333; }
+</style>
+
+<div class="wrap">
+  <div class="map-title">
+    <h1>Le Moto</h1>
+    <p>Federico Capozzoli 3C — clicca una materia per espandere</p>
+  </div>
+
+  <div class="orbit-area" id="orbitArea">
+    <svg class="lines-svg" id="linesSvg"></svg>
+    <div class="hub">
+      <span class="hub-emoji">🏍️</span>
+      <span class="hub-label">Le Moto</span>
+    </div>
+  </div>
+
+  <div class="detail-panel" id="detailPanel">
+    <button class="close-btn" onclick="closePanel()">✕</button>
+    <div class="d-header">
+      <div class="d-icon" id="dIcon"></div>
+      <div>
+        <div class="d-sub"  id="dSub"></div>
+        <div class="d-title" id="dTitle"></div>
+      </div>
+      <div class="d-page" id="dPage"></div>
+    </div>
+    <div class="d-body" id="dBody"></div>
+  </div>
+</div>
+
+<script>
+const subjects = [
+  { icon:'⚙️', subject:'Storia', title:'Dal cavallo al motore', accent:'#c0792a', page:'02',
+    points:[
+      {label:'Contesto', text:'Fino all\'Ottocento il cavallo era l\'unico mezzo rapido, ma si stancava e necessitava di riposo.'},
+      {label:'Resistenza', text:'Il motore viaggia per ore senza sosta, a patto di avere carburante.'},
+      {label:'Velocità & ingombro', text:'La moto supera il cavallo in velocità e passa in spazi stretti dove i carri non arrivano.'},
+      {label:'Produzione di massa', text:'Le moto si costruiscono in migliaia nelle catene di montaggio; un cavallo va allevato per anni.'},
+    ]},
+  { icon:'🔬', subject:'Scienze', title:'Motore a 4 Tempi', accent:'#2a7a8c', page:'04',
+    points:[
+      {label:'1 · Aspirazione', text:'Il pistone scende e aspira nel cilindro una miscela di aria e benzina.'},
+      {label:'2 · Compressione', text:'Il pistone risale e schiaccia la miscela: più compressa, più potente l\'esplosione.'},
+      {label:'3 · Scoppio', text:'La candela scocca una scintilla. La miscela esplode e spinge il pistone verso il basso.'},
+      {label:'4 · Scarico', text:'Il pistone risale un\'ultima volta per espellere i gas bruciati dalla marmitta.'},
+    ]},
+  { icon:'🔧', subject:'Tecnologia', title:'Dalla ghisa al carbonio', accent:'#5a8a2a', page:'05',
+    points:[
+      {label:'Il passato', text:'Ghisa e acciaio: pesantissimi ma robusti. La ghisa resisteva al calore nei motori, l\'acciaio nei telai.'},
+      {label:'La svolta', text:'L\'alluminio è più leggero e disperde meglio il calore. Oggi domina telai e motori.'},
+      {label:'Il futuro', text:'Fibra di carbonio: leggerissima e resistente come l\'acciaio. Usata nelle MotoGP.'},
+      {label:'Sicurezza', text:'ABS, airbag da moto e casco: materiali e protezione evolvono insieme.'},
+    ]},
+  { icon:'🌏', subject:'Geografia', title:'Le Big Four giapponesi', accent:'#8a2a2a', page:'03',
+    points:[
+      {label:'Honda', text:'Leader mondiale per volumi. Il Super Cub è il veicolo più prodotto della storia.'},
+      {label:'Yamaha', text:'Dagli strumenti musicali alla perfezione ingegneristica e ai successi in pista.'},
+      {label:'Suzuki', text:'Famosa per l\'affidabilità. La Hayabusa è il simbolo della velocità estrema.'},
+      {label:'Kawasaki', text:'Le Ninja: potenza pura, prestazioni e design aggressivo.'},
+    ]},
+  { icon:'🎨', subject:'Arte', title:'Futurismo & velocità', accent:'#7a2a8a', page:'06',
+    points:[
+      {label:'Il movimento', text:'Il Futurismo celebra velocità, dinamismo e la macchina. Rifiuto del passato.'},
+      {label:'Boccioni & Balla', text:'Cercano di dipingere il movimento stesso, non l\'oggetto fermo.'},
+      {label:'Opera chiave', text:'"Dinamismo di un ciclista" (Boccioni, 1913): forma unica nella continuità dello spazio.'},
+      {label:'Filosofia', text:'La velocità meccanica diventa espressione estetica.'},
+    ]},
+  { icon:'🎵', subject:'Musica', title:'Il ritmo del motore', accent:'#2a5a8a', page:'07',
+    points:[
+      {label:'Born to Be Wild', text:'Inno dei motociclisti degli Steppenwolf. Ha coniato il termine "Heavy Metal".'},
+      {label:'Il suono', text:'Harley-Davidson e Ducati studiano il rombo dello scarico come una composizione musicale.'},
+      {label:'Mods & Rockers', text:'Il legame tra festival musicali e motoraduni negli anni \'60.'},
+      {label:'Emozione sonora', text:'Frequenza e timbro di un motore suscitano emozioni intense, come la musica.'},
+    ]},
+  { icon:'📖', subject:'Italiano', title:'D\'Annunzio & la moto', accent:'#8a6a2a', page:'08',
+    points:[
+      {label:'Il poeta & i motori', text:'D\'Annunzio vedeva nella moto la "macchina che corre": sensazioni quasi divine.'},
+      {label:'Il Superuomo', text:'La velocità era sfida contro il tempo. La moto incarnava l\'ideale del Superuomo.'},
+      {label:'La Frera', text:'Legame con le moto italiane dell\'epoca, strumenti di pura energia vitale.'},
+      {label:'Futurismo letterario', text:'Il Manifesto di Marinetti esalta la macchina. D\'Annunzio ne diventa simbolo vivente.'},
+    ]},
+  { icon:'🏁', subject:'Inglese', title:'Harley-Davidson', accent:'#2a8a4a', page:'09',
+    points:[
+      {label:'American Dream', text:'Harley-Davidson is more than a motorcycle: it is a global symbol of freedom and the American Dream, born in 1903 in Milwaukee, Wisconsin.'},
+      {label:'Wars & Police', text:'During the 20th century, Harley-Davidson became famous because its motorcycles were used by the police and the army in both World Wars.'},
+      {label:'Easy Rider', text:'In the 1960s, the Harley became the icon of rebellion and counter-culture. In the movie "Easy Rider", the protagonists travel across the USA on their Harleys.'},
+      {label:'Unique identity', text:'People love these bikes for their unique design and the typical roaring sound of the engine — a true cultural icon.'},
+    ]},
+  { icon:'💪', subject:'Ed. Fisica', title:'Il motociclismo sport', accent:'#8a3a2a', page:'11',
+    points:[
+      {label:'Sforzo fisico', text:'Gambe potenti per stringere il serbatoio, braccia forti per gestire le frenate violente.'},
+      {label:'Cuore allenato', text:'Battiti fino a 180–190 bpm durante la gara. Un atleta a tutti gli effetti.'},
+      {label:'Riflessi', text:'A 300 km/h si decide in millesimi di secondo. La concentrazione è l\'arma più importante.'},
+      {label:'Propriocezione', text:'Il cervello mantiene l\'equilibrio perfetto tra piega e velocità.'},
+    ]},
+  { icon:'⚖️', subject:'Ed. Civica', title:'Sicurezza stradale', accent:'#2a7a3a', page:'12',
+    points:[
+      {label:'Obbligo del casco', text:'Legge 11 gennaio 1986: l\'evoluzione normativa e l\'importanza dell\'abbigliamento tecnico.'},
+      {label:'Alcol e guida', text:'Sanzioni del Codice della Strada e campagne per i giovani motociclisti.'},
+      {label:'Sostenibilità', text:'La transizione verso le moto elettriche riduce l\'inquinamento nelle città.'},
+      {label:'Responsabilità', text:'La patente comporta doveri verso se stessi e gli altri utenti della strada.'},
+    ]},
+  { icon:'🇫🇷', subject:'Français', title:'Michelin, le Géant Français', accent:'#2a3a8a', page:'10',
+    points:[
+      {label:'Les origines', text:'L\'aventure commence en 1889 à Clermont-Ferrand, avec les frères André et Édouard Michelin. Leur grande invention: le pneu démontable en 1891.'},
+      {label:'Bibendum', text:'Le symbole de la marque est Bibendum, le célèbre "Bonhomme Michelin", né en 1898 d\'une pile de pneus — blanc car les pneus étaient blancs à l\'origine.'},
+      {label:'Le Guide Michelin', text:'Au début, un petit livre pour aider les conducteurs à trouver hôtels et restaurants. Aujourd\'hui, les Étoiles Michelin sont la récompense la plus prestigieuse pour les chefs.'},
+      {label:'Industrie & voyage', text:'Michelin a legato l\'industria dei pneumatici al piacere di viaggiare, collegando il mondo delle moto e dell\'auto alla cultura gastronomica.'},
+    ]},
+  { icon:'✝️', subject:'Religione', title:'Viaggio interiore', accent:'#6a5a2a', page:'13',
+    points:[
+      {label:'Pellegrinaggio', text:'I motociclisti affrontano lunghi viaggi come percorso di riflessione e solitudine meditativa.'},
+      {label:'San Colombano', text:'Santo patrono dei motociclisti: abate pellegrino, simbolo di chi vive "sulla strada".'},
+      {label:'Fratellanza', text:'Il saluto tra motociclisti (dita a V) esprime rispetto reciproco e solidarietà.'},
+      {label:'Metafora spirituale', text:'Distanza, silenzio e velocità diventano strumenti di autoconoscenza.'},
+    ]},
+];
+
+const area = document.getElementById('orbitArea');
+const svg  = document.getElementById('linesSvg');
+const panel = document.getElementById('detailPanel');
+const cx = 300, cy = 300, r = 248;
+let activeIdx = -1;
+
+subjects.forEach((s, i) => {
+  const angle = (i / subjects.length) * 2 * Math.PI - Math.PI / 2;
+  const nx = cx + r * Math.cos(angle);
+  const ny = cy + r * Math.sin(angle);
+
+  // connector line
+  const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+  line.setAttribute('x2', nx); line.setAttribute('y2', ny);
+  line.setAttribute('stroke', '#2a2a2a');
+  line.setAttribute('stroke-width', '1');
+  line.setAttribute('id', 'line-' + i);
+  svg.appendChild(line);
+
+  const card = document.createElement('div');
+  card.className = 'node-card';
+  card.style.left = nx + 'px';
+  card.style.top  = ny + 'px';
+  card.style.setProperty('--accent', s.accent);
+  card.innerHTML = `<span class="n-icon">${s.icon}</span><div class="n-title" style="font-size:10px;color:#ddd;line-height:1.3;">${s.title}</div>`;
+  card.addEventListener('click', () => toggleCard(i, card, s));
+  area.appendChild(card);
+});
+
+function toggleCard(idx, cardEl, s) {
+  const cards = document.querySelectorAll('.node-card');
+  const lines  = document.querySelectorAll('.lines-svg line');
+
+  if (activeIdx === idx) { closePanel(); return; }
+
+  cards.forEach(c => c.classList.remove('active'));
+  lines.forEach((l, li) => {
+    l.setAttribute('stroke', li === idx ? s.accent : '#2a2a2a');
+    l.setAttribute('stroke-width', li === idx ? '1.5' : '1');
+  });
+  cardEl.classList.add('active');
+  activeIdx = idx;
+
+  document.getElementById('dIcon').textContent  = s.icon;
+  document.getElementById('dSub').textContent   = s.subject;
+  document.getElementById('dTitle').textContent = s.title;
+  document.getElementById('dPage').textContent  = s.page;
+  panel.style.borderColor = s.accent;
+
+  const body = document.getElementById('dBody');
+  body.innerHTML = '';
+  s.points.forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'd-point';
+    div.style.borderLeftColor = s.accent;
+    div.innerHTML = `<div class="d-point-label">${p.label}</div><div class="d-point-text">${p.text}</div>`;
+    body.appendChild(div);
+  });
+
+  panel.classList.add('open');
+  panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+function closePanel() {
+  panel.classList.remove('open');
+  document.querySelectorAll('.node-card').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.lines-svg line').forEach(l => {
+    l.setAttribute('stroke','#2a2a2a');
+    l.setAttribute('stroke-width','1');
+  });
+  activeIdx = -1;
+}
+</script>
